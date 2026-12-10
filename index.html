@@ -226,6 +226,72 @@
     font-weight: 600;
   }
 
+  /* Intro Light-Up Card */
+  .intro-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 50% 50%, rgba(7, 18, 34, 0.35), rgba(2, 4, 10, 0.72));
+    backdrop-filter: blur(4px);
+    transition: opacity 1.1s ease, visibility 1.1s ease;
+  }
+  .intro-overlay.gone {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .intro-card {
+    text-align: center;
+    padding: 30px 42px;
+    border-radius: 22px;
+    background: rgba(10, 18, 34, 0.56);
+    border: 1px solid rgba(186, 230, 253, 0.28);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55), 0 0 40px rgba(56, 189, 248, 0.16);
+    backdrop-filter: blur(16px);
+    cursor: pointer;
+    transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+  }
+  .intro-card:hover {
+    transform: translateY(-3px) scale(1.02);
+    border-color: rgba(255, 255, 255, 0.6);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65), 0 0 55px rgba(186, 230, 253, 0.35);
+  }
+  .intro-to {
+    font-family: "Cormorant Garamond", Georgia, serif;
+    font-size: 32px;
+    font-weight: 500;
+    letter-spacing: 0.24em;
+    color: #F5F3FF;
+    text-shadow: 0 0 12px rgba(184, 201, 255, 0.8);
+    margin-bottom: 10px;
+  }
+  .intro-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 24px;
+    border-radius: 999px;
+    font-size: 14px;
+    letter-spacing: 1.5px;
+    color: #020617;
+    font-weight: 600;
+    background: linear-gradient(135deg, #e0f2fe 0%, #ffffff 50%, #fde68a 100%);
+    box-shadow: 0 0 24px rgba(224, 242, 254, 0.65);
+  }
+  .intro-hint {
+    margin-top: 12px;
+    font-size: 12px;
+    color: rgba(203, 213, 225, 0.72);
+    letter-spacing: 1px;
+  }
+  .btn.music-on {
+    border-color: rgba(254, 240, 138, 0.65);
+    box-shadow: 0 0 14px rgba(254, 240, 138, 0.35);
+  }
+
   /* Mobile Portrait & Landscape Polish */
   @media (max-width: 768px) {
     .code-layer {
@@ -274,9 +340,20 @@
   <div class="code-layer" id="codeLayer"></div>
 
   <div class="controls">
+    <button class="btn" id="btnMusic">🎵 Music</button>
     <button class="btn" id="btnReplay">🔄 Replay</button>
     <button class="btn" id="btnToggleCode">👁️ Hide Code</button>
   </div>
+
+  <div class="intro-overlay" id="introOverlay">
+    <div class="intro-card" id="introCard">
+      <div class="intro-to">To NANA</div>
+      <div class="intro-cta">✨ Light Up the Tree</div>
+      <div class="intro-hint">🎵 Tap to play with Snow / Snowman</div>
+    </div>
+  </div>
+
+  <audio id="bgm" src="./bgm.mp3" loop preload="auto" crossorigin="anonymous"></audio>
 
   <div class="greeting" id="greeting">
     <div class="greeting-to" id="greetingTo">To NANA</div>
@@ -749,6 +826,51 @@ function spawnStarIgnitionBurst() {
   ], 180, 1.2, 4.2, 0.42);
 }
 
+// ===== Audio & Beat-Reactive Analyzer =====
+const bgm = document.getElementById('bgm');
+const btnMusic = document.getElementById('btnMusic');
+const introOverlay = document.getElementById('introOverlay');
+const introCard = document.getElementById('introCard');
+
+let audioCtx = null, analyser = null, freqData = null;
+let beatEnergy = 0;
+
+function initAudioAnalyser() {
+  if (audioCtx) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AC();
+    const src = audioCtx.createMediaElementSource(bgm);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 128;
+    src.connect(analyser);
+    analyser.connect(audioCtx.destination);
+    freqData = new Uint8Array(analyser.frequencyBinCount);
+  } catch (e) {
+    // Fallback gracefully if browser blocks WebAudio on file://
+  }
+}
+
+function playBgm() {
+  initAudioAnalyser();
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  bgm.volume = 0.85;
+  bgm.play().then(() => {
+    btnMusic.textContent = '🎵 Playing';
+    btnMusic.classList.add('music-on');
+  }).catch(() => {});
+}
+
+btnMusic.addEventListener('click', () => {
+  if (bgm.paused) {
+    playBgm();
+  } else {
+    bgm.pause();
+    btnMusic.textContent = '🔇 Muted';
+    btnMusic.classList.remove('music-on');
+  }
+});
+
 // ===== Animation Loop =====
 let targetStage = 0;
 let sGround = 0, sTree = 0, sSnow = 0;
@@ -828,10 +950,23 @@ function animate() {
     ornamentGroup.children.forEach(m => { m.material.opacity = 0; m.userData.litTime = -1; });
   }
 
+  // Sample audio beat energy for subtle music-synced bloom & sparkle
+  if (analyser && !bgm.paused) {
+    analyser.getByteFrequencyData(freqData);
+    let bass = 0;
+    for (let i = 0; i < 10; i++) bass += freqData[i];
+    const norm = bass / (10 * 255);
+    beatEnergy += (norm - beatEnergy) * 0.18;
+    bloomPass.strength = 1.35 + beatEnergy * 0.55;
+  } else {
+    beatEnergy *= 0.92;
+    bloomPass.strength = 1.45;
+  }
+
   if (starIgnited) {
     starIgniteAge += dt;
     topStarMesh.material.opacity = Math.min(1, starIgniteAge * 5);
-    const burstScale = starIgniteAge < 0.5 ? 1 + Math.sin((starIgniteAge / 0.5) * Math.PI) * 0.75 : (1 + 0.08 * Math.sin(elapsed * 3.5));
+    const burstScale = starIgniteAge < 0.5 ? 1 + Math.sin((starIgniteAge / 0.5) * Math.PI) * 0.75 : (1 + 0.08 * Math.sin(elapsed * 3.5) + beatEnergy * 0.28);
     topStarMesh.scale.setScalar(burstScale);
     topStarMesh.lookAt(camera.position);
   } else {
@@ -1046,7 +1181,13 @@ document.getElementById('btnToggleCode').addEventListener('click', e => {
   e.target.textContent = h ? '💻 Show Code' : '👁️ Hide Code';
 });
 
-startSequence();
+// Wait for user tap on intro card to start music + light-up sequence in sync
+targetStage = 1; // Snow and starlight ground gently visible behind intro card
+introCard.addEventListener('click', () => {
+  introOverlay.classList.add('gone');
+  playBgm();
+  startSequence();
+});
 </script>
 </body>
 </html>
