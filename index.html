@@ -274,7 +274,6 @@
   <div class="code-layer" id="codeLayer"></div>
 
   <div class="controls">
-    <button class="btn" id="btnName">✏️ To: NANA</button>
     <button class="btn" id="btnReplay">🔄 Replay</button>
     <button class="btn" id="btnToggleCode">👁️ Hide Code</button>
   </div>
@@ -282,17 +281,6 @@
   <div class="greeting" id="greeting">
     <div class="greeting-to" id="greetingTo">To NANA</div>
     <div class="greeting-main">Merry Christmas</div>
-  </div>
-</div>
-
-<div class="modal-mask" id="modalMask">
-  <div class="modal">
-    <h3>Customize Recipient</h3>
-    <input id="inputName" type="text" value="NANA" placeholder="Enter name...">
-    <div class="modal-actions">
-      <button class="btn" id="btnCancel">Cancel</button>
-      <button class="btn btn-primary" id="btnApply">Apply</button>
-    </div>
   </div>
 </div>
 
@@ -929,7 +917,6 @@ window.addEventListener('resize', () => {
 const codeLayer = document.getElementById('codeLayer');
 const greeting = document.getElementById('greeting');
 const greetingTo = document.getElementById('greetingTo');
-const btnName = document.getElementById('btnName');
 
 function escapeHtml(s) {
   return s.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -992,7 +979,6 @@ let playToken = 0;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function updateNameUI() {
-  btnName.textContent = `✏️ To: ${recipient}`;
   greetingTo.textContent = `To ${recipient}`;
 }
 
@@ -1054,23 +1040,10 @@ async function startSequence() {
 }
 
 // UI Events
-const modalMask = document.getElementById('modalMask');
-const inputName = document.getElementById('inputName');
 document.getElementById('btnReplay').addEventListener('click', () => startSequence());
 document.getElementById('btnToggleCode').addEventListener('click', e => {
   const h = codeLayer.classList.toggle('hidden');
   e.target.textContent = h ? '💻 Show Code' : '👁️ Hide Code';
-});
-btnName.addEventListener('click', () => {
-  inputName.value = recipient;
-  modalMask.classList.add('open');
-  inputName.focus();
-});
-document.getElementById('btnCancel').addEventListener('click', () => modalMask.classList.remove('open'));
-document.getElementById('btnApply').addEventListener('click', () => {
-  recipient = inputName.value.trim() || "NANA";
-  modalMask.classList.remove('open');
-  startSequence();
 });
 
 startSequence();
